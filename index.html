@@ -90,7 +90,7 @@
           user.firstName?.trim().toLowerCase() === OWNER_CREDENTIALS.firstName.toLowerCase() &&
           user.lastName?.trim().toLowerCase() === OWNER_CREDENTIALS.lastName.toLowerCase()
       );
-
+// sync
     async function cloudGet(path) {
       const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, { cache: "no-store" });
       if (!res.ok) throw new Error(`Cloud GET failed: ${res.status}`);
