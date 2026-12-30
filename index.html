@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>نکسوس ای‌فوتبال | واسطه‌گری امن اکانت eFootball</title>
+
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    html, body { overflow-x: hidden; max-width: 100%; }
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: #080c1d;
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(59, 130, 246, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(6, 182, 212, 0.16), transparent 40%),
+        radial-gradient(rgba(125, 211, 252, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #080c1d 0%, #050814 100%);
+      background-size: auto, auto, 24px 24px, auto;
+      color: #f1f5f9;
+      min-height: 100vh;
+      font-size: 15px;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .neon-hero-banner {
+      background:
+        radial-gradient(circle at 18% 50%, rgba(6, 182, 212, 0.28), transparent 48%),
+        radial-gradient(circle at 82% 35%, rgba(59, 130, 246, 0.30), transparent 52%),
+        repeating-linear-gradient(90deg, rgba(125, 211, 252, 0.04) 0px, rgba(125, 211, 252, 0.04) 1px, transparent 1px, transparent 64px),
+        linear-gradient(135deg, #071029 0%, #0b1942 55%, #06253b 100%);
+    }
+    .neon-card-hover {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .neon-card-hover:hover {
+      transform: translateY(-2px);
+      border-color: rgba(34, 211, 238, 0.65);
+      box-shadow: 0 14px 36px rgba(2, 132, 199, 0.18);
+    }
+    .glass-modal {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 24px 70px rgba(2, 132, 199, 0.25);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0a1229; }
+    ::-webkit-scrollbar-thumb { background: #1d4ed8; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const BRIDGE_URL = "https://nexus-bot-bridge-production.up.railway.app";
+    const FIREBASE_DB_URL = "https://nexus-efootball-db-default-rtdb.firebaseio.com";
+    const USERS_KEY = "nexus_users_v1";
+    const CURRENT_USER_KEY = "nexus_current_user_v1";
+    const OWNER_ID_KEY = "nexus_owner_id_v1";
+    const ROLES_RESET_KEY = "nexus_roles_reset_v1";
+    const LISTINGS_KEY = "nexus_listings_v1";
+    const ORDERS_KEY = "nexus_orders_v1";
+    const ARCHIVE_KEY = "nexus_archive_v1";
+    const REVENUE_KEY = "nexus_revenue_v1";
+    const TODAY_PROFIT_KEY = "nexus_today_profit_v1";
+    const BUYER_FEE_KEY = "nexus_buyer_fee_v1";
+    const SELLER_FEE_KEY = "nexus_seller_fee_v1";
+    const CHECKLIST_KEY = "nexus_change_checklist_v1";
+    const SUPPORT_TG_HANDLE = "@Nexxus_Supports";
+    const OWNER_CARD_NUMBER = "6219861957165219";
+    const OWNER_CARD_NAME = "آرتین عبداللهی";
+    const BACKUP_CODE_NOTICE = `برای دریافت کد ورود به اکنت به ${SUPPORT_TG_HANDLE} در روبیکا یا تلگرام پیام بدهید.`;
+
+    const OWNER_GATE_PASSWORD = "a1388b";
+    const OWNER_CREDENTIALS = {
+      firstName: "artin",
+      lastName: "abdlahy",
+      password: "artin1388abd"
+    };
+
+    const isOwnerAccount = (user) =>
+      Boolean(
+        user &&
+          user.firstName?.trim().toLowerCase() === OWNER_CREDENTIALS.firstName.toLowerCase() &&
+          user.lastName?.trim().toLowerCase() === OWNER_CREDENTIALS.lastName.toLowerCase()
+      );
+
+    async function cloudGet(path) {
+      const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Cloud GET failed: ${res.status}`);
+      return res.json();
+    }
+
+    async function cloudPut(path, value) {
+      const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(value)
+      });
+      if (!res.ok) throw new Error(`Cloud PUT failed: ${res.status}`);
+      return res.json();
+    }
+
+    const CHANGE_CHECKLIST_ITEMS = [
+      { key: "gmailPass", label: "رمز جیمیل/ایمیل قبلی تغییر کرد" },
+      { key: "recovery", label: "ایمیل و شماره بازیابی بررسی شد" },
+      { key: "sessions", label: "دستگاه‌های متصل قبلی خارج شدند" },
+      { key: "konamiSafe", label: "وضعیت انتقال کانامی تایید شد" }
+    ];
+
+    const FALLBACK_PALETTES = [
+      { c1: "#0b1d4d", c2: "#080c1d", c3: "#083344", ring: "#38bdf8", label: "Nexus eFootball" },
+      { c1: "#10164a", c2: "#070b1c", c3: "#0e4a6e", ring: "#22d3ee", label: "Squad Showcase" },
+      { c1: "#092647", c2: "#060a18", c3: "#1d4ed8", ring: "#7dd3fc", label: "Matchday Edition" }
+    ];
+
+    function buildFallbackSvg(variant = 0) {
+      const p = FALLBACK_PALETTES[Math.abs(Number(variant) || 0) % FALLBACK_PALETTES.length];
+      return (
+        "data:image/svg+xml;utf8," +
+        encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${p.c1}"/>
+                <stop offset="55%" stop-color="${p.c2}"/>
+                <stop offset="100%" stop-color="${p.c3}"/>
+              </linearGradient>
+            </defs>
+            <rect width="800" height="450" fill="url(#g)"/>
+            <circle cx="400" cy="225" r="126" fill="none" stroke="${p.ring}" stroke-opacity="0.22" stroke-width="3"/>
+            <text x="400" y="216" fill="#e0f2fe" font-family="sans-serif" font-size="34" text-anchor="middle">${p.label}</text>
+            <text x="400" y="260" fill="#7dd3fc" font-family="sans-serif" font-size="19" text-anchor="middle">Account Preview</text>
+          </svg>`
+        )
+      );
+    }
+
+    const DEFAULT_IMG = buildFallbackSvg(0);
+    const getListingImage = (item) =>
+      item?.image && item.image !== DEFAULT_IMG ? item.image : buildFallbackSvg(item?.id ?? 0);
+
+    const INITIAL_LISTINGS = [
+      {
+        id: 101,
+        title: "اکانت ای‌فوتبال (eFootball) - تیم ۳۲۴۰ + بیگ‌تایم",
+        category: "ای‌فوتبال",
+        price: 2500000,
+        image: buildFallbackSvg(0),
+        seller: "آرش_فوتبال",
+        sellerId: null,
+        sellerRubika: "@arash_rubika",
+        sellerEmail: "arash.efootball99@gmail.com",
+        sellerPass: "OldPass#1234",
+        status: "available",
+        isNew: false,
+        description: "اکانت اختصاصی ای‌فوتبال؛ ایمن‌سازی و چنج کانامی/جیمیل توسط تیم واسطه پیش از تحویل انجام می‌شود."
+      },
+      {
+        id: 102,
+        title: "اکانت ای‌فوتبال (eFootball) - دارای اپیک و شووتایم",
+        category: "ای‌فوتبال",
+        price: 1800000,
+        image: buildFallbackSvg(1),
+        seller: "اف‌سی_استور",
+        sellerId: null,
+        sellerRubika: "@fcstore_rb",
+        sellerEmail: "ef.seller@outlook.com",
+        sellerPass: "TempPass@2026",
+        status: "available",
+        isNew: false,
+        description: "اکانت ای‌فوتبال آماده انتقال؛ پس از تایید و تغییر رمز توسط مدیریت تحویل داده می‌شود."
+      },
+      {
+        id: 103,
+        title: "اکانت ای‌فوتبال (eFootball) - دیویژن ۱ + کوین آماده",
+        category: "ای‌فوتبال",
+        price: 950000,
+        image: buildFallbackSvg(2),
+        seller: "سعید_پرو",
+        sellerId: null,
+        sellerRubika: "@saeid_rb",
+        sellerEmail: "saeid.efootball@gmail.com",
+        sellerPass: "EfOld@77",
+        status: "available",
+        isNew: false,
+        description: "ایمن‌سازی کامل اکانت ای‌فوتبال توسط ادمین پیش از تحویل به خریدار."
+      }
+    ];
+
+    function safeLoadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null || raw === undefined) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function safeLoadNumber(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null || raw === "") return fallback;
+        const num = Number(JSON.parse(raw));
+        return Number.isFinite(num) ? num : fallback;
+      } catch {
+        const num = Number(localStorage.getItem(key));
+        return Number.isFinite(num) ? num : fallback;
+      }
+    }
+
+    function runOneTimeRoleReset() {
+      try {
+        if (localStorage.getItem(ROLES_RESET_KEY) === "done_v1") return;
+        const rawUsers = safeLoadJSON(USERS_KEY, []);
+        if (Array.isArray(rawUsers)) {
+          const cleanedUsers = rawUsers.map(u => {
+            const owner = isOwnerAccount(u) && u.isOwner === true;
+            return { ...u, isOwner: owner, isAdmin: owner };
+          });
+          localStorage.setItem(USERS_KEY, JSON.stringify(cleanedUsers));
+        }
+        const rawCurrent = safeLoadJSON(CURRENT_USER_KEY, null);
+        if (rawCurrent && typeof rawCurrent === "object") {
+          const owner = isOwnerAccount(rawCurrent) && rawCurrent.isOwner === true;
+          localStorage.setItem(
+            CURRENT_USER_KEY,
+            JSON.stringify({ ...rawCurrent, isOwner: owner, isAdmin: owner })
+          );
+        }
+        localStorage.setItem(ROLES_RESET_KEY, "done_v1");
+      } catch (_) {}
+    }
+
+    runOneTimeRoleReset();
+
+    const loadUsers = () => {
+      const p = safeLoadJSON(USERS_KEY, []);
+      return Array.isArray(p) ? p : [];
+    };
+    const loadCurrentUser = () => safeLoadJSON(CURRENT_USER_KEY, null);
+
+    function getPayoutStage(order) {
+      if (order.payoutStatus === "paid" || order.sellerPayout?.paidAt) return "paid";
+      if (order.sellerPayout) return "pending_admin_payout";
+      return "waiting_card_sheba";
+    }
+
+    function getPayoutStageLabel(stage) {
+      if (stage === "paid") return "واریز انجام شد";
+      if (stage === "pending_admin_payout") return "در انتظار واریز ادمین";
+      return "در انتظار کارت/شبا";
+    }
+
+    function getOrderStepIndex(order) {
+      if (order.status === "rejected") return -1;
+      if (order.status === "pending_admin") return order.adminReviewStarted ? 1 : 0;
+      if (order.status === "delivered") {
+        const stage = getPayoutStage(order);
+        if (stage === "paid") return 4;
+        if (stage === "pending_admin_payout") return 3;
+        return 2;
+      }
+      return 0;
+    }
+
+    function OrderTimeline({ order }) {
+      const steps = ["اعلام واریز", "چنج ادمین", "ارسال کد", "کارت/شبا", "تسویه شد"];
+      const currentStep = getOrderStepIndex(order);
+      if (currentStep === -1) {
+        return (
+          <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2 text-xs text-rose-200">
+            سفارش رد شد{order.rejectReason ? ` — ${order.rejectReason}` : ""}
+          </div>
+        );
+      }
+      return (
+        <div className="bg-[#060a18] border border-sky-500/20 rounded-xl p-2.5">
+          <div className="grid grid-cols-5 gap-1 text-center">
+            {steps.map((label, idx) => {
+              const done = idx <= currentStep;
+              const active = idx === currentStep;
+              return (
+                <div key={label} className="flex flex-col items-center gap-1 min-w-0">
+                  <div className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center border ${active ? "bg-cyan-400 text-slate-950 border-cyan-200" : done ? "bg-blue-600/80 text-white border-sky-400/40" : "bg-[#0d1530] text-slate-500 border-sky-500/15"}`}>{idx + 1}</div>
+                  <span className={`text-[10px] leading-tight truncate w-full ${done ? "text-cyan-200" : "text-slate-500"}`}>{label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [users, setUsers] = useState(loadUsers);
+      const [currentUser, setCurrentUser] = useState(loadCurrentUser);
+      const [authMode, setAuthMode] = useState("register");
+      const [ownerGateInput, setOwnerGateInput] = useState("");
+      const [ownerGateUnlocked, setOwnerGateUnlocked] = useState(false);
+      const [authFirstName, setAuthFirstName] = useState("");
+      const [authLastName, setAuthLastName] = useState("");
+      const [authPassword, setAuthPassword] = useState("");
+      const [authError, setAuthError] = useState("");
+
+      const [activeTab, setActiveTab] = useState("market");
+      const [marketFilter, setMarketFilter] = useState("all");
+      const [myTabSection, setMyTabSection] = useState("orders");
+      const [archiveFilter, setArchiveFilter] = useState("all");
+      const [supportOpen, setSupportOpen] = useState(false);
+      const [copiedSupport, setCopiedSupport] = useState(false);
+      const [copiedCard, setCopiedCard] = useState(false);
+      const [copiedKey, setCopiedKey] = useState("");
+      const [selectedDetailId, setSelectedDetailId] = useState(null);
+      const [zoomLevel, setZoomLevel] = useState(1);
+      const [lightboxOpen, setLightboxOpen] = useState(false);
+
+      const [listings, setListings] = useState(() => {
+        const saved = safeLoadJSON(LISTINGS_KEY, null);
+        return Array.isArray(saved) ? saved : INITIAL_LISTINGS;
+      });
+      const [buyerFeePercent, setBuyerFeePercent] = useState(() => safeLoadNumber(BUYER_FEE_KEY, 5));
+      const [sellerFeePercent, setSellerFeePercent] = useState(() => safeLoadNumber(SELLER_FEE_KEY, 5));
+      const [siteRevenue, setSiteRevenue] = useState(() => safeLoadNumber(REVENUE_KEY, 420000));
+      const [todayProfit, setTodayProfit] = useState(() => safeLoadNumber(TODAY_PROFIT_KEY, 0));
+
+      const [tgToken, setTgToken] = useState(() => localStorage.getItem("nexus_tg_token") || "");
+      const [tgChatId, setTgChatId] = useState(() => localStorage.getItem("nexus_tg_chat_id") || "8755688499");
+      const [tgStatusMsg, setTgStatusMsg] = useState("");
+      const [backupMsg, setBackupMsg] = useState("");
+      const [bridgeConnected, setBridgeConnected] = useState(false);
+      const [cloudConnected, setCloudConnected] = useState(false);
+
+      const [orders, setOrders] = useState(() => safeLoadJSON(ORDERS_KEY, []));
+      const [adminArchive, setAdminArchive] = useState(() => safeLoadJSON(ARCHIVE_KEY, []));
+      const [changeChecklist, setChangeChecklist] = useState(() => safeLoadJSON(CHECKLIST_KEY, {}));
+      const [rejectReasons, setRejectReasons] = useState({});
+      const [selectedItem, setSelectedItem] = useState(null);
+      const [paymentStep, setPaymentStep] = useState("idle");
+
+      const [codeLookup, setCodeLookup] = useState("");
+      const [sellerPayoutForms, setSellerPayoutForms] = useState({});
+      const [sellerPayoutNotices, setSellerPayoutNotices] = useState({});
+
+      const [newTitle, setNewTitle] = useState("");
+      const [newCategory] = useState("ای‌فوتبال");
+      const [newPrice, setNewPrice] = useState("");
+      const [newDesc, setNewDesc] = useState("");
+      const [newImage, setNewImage] = useState("");
+      const [newSellerRubika, setNewSellerRubika] = useState("");
+      const [newSellerEmail, setNewSellerEmail] = useState("");
+      const [newSellerPass, setNewSellerPass] = useState("");
+
+      const [adminDeliveryCodes, setAdminDeliveryCodes] = useState({});
+      const [adminNewEmails, setAdminNewEmails] = useState({});
+      const [adminNewPasses, setAdminNewPasses] = useState({});
+
+      const [rolePanelOpen, setRolePanelOpen] = useState(false);
+      const [roleFirstName, setRoleFirstName] = useState("");
+      const [roleLastName, setRoleLastName] = useState("");
+      const [roleFeedback, setRoleFeedback] = useState("");
+
+      const [agentOpen, setAgentOpen] = useState(false);
+      const [agentInput, setAgentInput] = useState("");
+      const [feeEditorOpen, setFeeEditorOpen] = useState(false);
+      const [feeDraft, setFeeDraft] = useState(() => String(safeLoadNumber(BUYER_FEE_KEY, 5)));
+      const [agentMessages, setAgentMessages] = useState([
+        { sender: "bot", text: "سلام! من ایجنت نکسوس ای‌فوتبال هستم. روی یکی از گزینه‌ها بزنید یا کارمزد را تغییر دهید." }
+      ]);
+      const [telegramLogs, setTelegramLogs] = useState([
+        { time: "آنلاین", text: "🤖 آماده اتصال به ربات تلگرام و سرور واسط Railway..." }
+      ]);
+
+      useEffect(() => { try { localStorage.setItem(LISTINGS_KEY, JSON.stringify(listings)); } catch (_) {} }, [listings]);
+      useEffect(() => { try { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)); } catch (_) {} }, [orders]);
+      useEffect(() => { try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(adminArchive)); } catch (_) {} }, [adminArchive]);
+      useEffect(() => { try { localStorage.setItem(REVENUE_KEY, JSON.stringify(siteRevenue)); } catch (_) {} }, [siteRevenue]);
+      useEffect(() => { try { localStorage.setItem(TODAY_PROFIT_KEY, JSON.stringify(todayProfit)); } catch (_) {} }, [todayProfit]);
+      useEffect(() => { try { localStorage.setItem(BUYER_FEE_KEY, JSON.stringify(buyerFeePercent)); } catch (_) {} }, [buyerFeePercent]);
+      useEffect(() => { try { localStorage.setItem(SELLER_FEE_KEY, JSON.stringify(sellerFeePercent)); } catch (_) {} }, [sellerFeePercent]);
+      useEffect(() => { try { localStorage.setItem(CHECKLIST_KEY, JSON.stringify(changeChecklist)); } catch (_) {} }, [changeChecklist]);
+
+      const stateRef = useRef({});
+      stateRef.current = { listings, orders, adminArchive, buyerFeePercent, sellerFeePercent, siteRevenue, tgChatId };
+
+      const savedOwnerId = localStorage.getItem(OWNER_ID_KEY);
+      const isOwner = Boolean(currentUser && currentUser.isOwner === true && isOwnerAccount(currentUser));
+      const isAdmin = isOwner;
+
+      useEffect(() => {
+        if (!isAdmin && (activeTab === "admin" || agentOpen || rolePanelOpen)) {
+          setActiveTab("market");
+          setAgentOpen(false);
+          setRolePanelOpen(false);
+        }
+      }, [isAdmin, activeTab, agentOpen, rolePanelOpen]);
+
+      const currentFullName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : "";
+
+      const isBuyerOf = (order) =>
+        Boolean(currentUser && (order.buyerId === currentUser.id || order.buyerName === currentFullName));
+
+      const isSellerOf = (order) =>
+        Boolean(
+          currentUser &&
+            (order.sellerId === currentUser.id ||
+              order.item?.sellerId === currentUser.id ||
+              order.item?.seller === currentFullName)
+        );
+
+      const isListingSold = (item) =>
+        item.status === "sold" ||
+        orders.some(o => o.item?.id === item.id && o.status === "delivered" && Boolean(o.sellerPayout));
+
+      const formatPrice = (num) => Number(num || 0).toLocaleString("fa-IR") + " تومان";
+
+      const writeClipboard = async (text) => {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+        } catch (_) {}
+      };
+
+      const copyWithFeedback = async (key, value) => {
+        if (!value) return;
+        await writeClipboard(String(value));
+        setCopiedKey(key);
+        if (key === "sup") {
+          setCopiedSupport(true);
+          setTimeout(() => setCopiedSupport(false), 2000);
+        }
+        setTimeout(() => setCopiedKey(prev => (prev === key ? "" : prev)), 2000);
+      };
+
+      const pushTelegramLog = (msg) => {
+        const now = new Date().toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
+        setTelegramLogs(prev => [{ time: now, text: msg }, ...prev]);
+      };
+
+      const sendToRealTelegram = async (text) => {
+        pushTelegramLog(text);
+        if (!tgToken.trim() || !tgChatId.trim()) return;
+        try {
+          await fetch(`https://api.telegram.org/bot${tgToken.trim()}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: tgChatId.trim(), text })
+          });
+        } catch (_) {}
+      };
+
+      const syncCloudSnapshot = async (override = {}) => {
+        const cur = { ...stateRef.current, ...override };
+        try {
+          await Promise.all([
+            cloudPut("listings", cur.listings || []),
+            cloudPut("orders", cur.orders || []),
+            cloudPut("adminArchive", cur.adminArchive || []),
+            cloudPut("siteRevenue", Number(cur.siteRevenue || 0)),
+            cloudPut("config", {
+              buyerFeePercent: Number(cur.buyerFeePercent ?? 5),
+              sellerFeePercent: Number(cur.sellerFeePercent ?? 5)
+            })
+          ]);
+          setCloudConnected(true);
+        } catch (_) {
+          setCloudConnected(false);
+        }
+      };
+
+      const pullCloudSnapshot = async () => {
+        try {
+          const [remoteListings, remoteOrders, remoteArchive, remoteRevenue, remoteConfig] = await Promise.all([
+            cloudGet("listings"),
+            cloudGet("orders"),
+            cloudGet("adminArchive"),
+            cloudGet("siteRevenue"),
+            cloudGet("config")
+          ]);
+          setCloudConnected(true);
+
+          if (Array.isArray(remoteListings) && remoteListings.length > 0) {
+            setListings(remoteListings);
+          } else if (remoteListings === null) {
+            await cloudPut("listings", stateRef.current.listings || INITIAL_LISTINGS);
+          }
+
+          if (Array.isArray(remoteOrders)) {
+            setOrders(remoteOrders);
+          }
+          if (Array.isArray(remoteArchive)) {
+            setAdminArchive(remoteArchive);
+          }
+          if (typeof remoteRevenue === "number" && Number.isFinite(remoteRevenue)) {
+            setSiteRevenue(remoteRevenue);
+          }
+          if (remoteConfig && typeof remoteConfig === "object") {
+            if (typeof remoteConfig.buyerFeePercent === "number") setBuyerFeePercent(remoteConfig.buyerFeePercent);
+            if (typeof remoteConfig.sellerFeePercent === "number") setSellerFeePercent(remoteConfig.sellerFeePercent);
+          }
+        } catch (_) {
+          setCloudConnected(false);
+        }
+      };
+
+      const syncStateNow = async (override = {}) => {
+        const cur = { ...stateRef.current, ...override };
+        await syncCloudSnapshot(override);
+        const pendingOrdersCount = (cur.orders || []).filter(o => o.status === "pending_admin" && !o.hiddenFromAdmin).length;
+        const deliveredOrdersCount = (cur.orders || []).filter(o => o.status === "delivered").length;
+
+        const payload = {
+          chatId: String(cur.tgChatId || "").trim(),
+          buyerFeePercent: cur.buyerFeePercent,
+          sellerFeePercent: cur.sellerFeePercent,
+          siteRevenue: cur.siteRevenue,
+          pendingOrdersCount,
+          deliveredOrdersCount,
+          archiveCount: (cur.adminArchive || []).length,
+          listings: (cur.listings || []).map(l => ({
+            id: l.id,
+            title: l.title,
+            category: l.category,
+            price: l.price,
+            seller: l.seller,
+            status: l.status
+          })),
+          orders: (cur.orders || []).map(o => ({
+            id: o.orderId,
+            buyerId: o.buyerId || null,
+            buyerName: o.buyerName || "",
+            title: o.item?.title || "",
+            basePrice: o.basePrice ?? o.item?.price ?? 0,
+            buyerFee: o.buyerFee ?? 0,
+            paidAmount: o.paidAmount,
+            status: o.status,
+            deliveryCode: o.deliveryCode || "",
+            buyerHandover: o.buyerHandover || null,
+            payoutStage: getPayoutStage(o),
+            sellerPayout: o.sellerPayout || null
+          }))
+        };
+
+        const res = await fetch(`${BRIDGE_URL}/api/state`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        return res.json();
+      };
+
+      useEffect(() => {
+        pullCloudSnapshot();
+        const cloudTimer = setInterval(pullCloudSnapshot, 5000);
+        return () => clearInterval(cloudTimer);
+      }, []);
+
+      useEffect(() => {
+        const syncWithBridge = async () => {
+          try {
+            const cur = stateRef.current;
+            const pendingOrdersCount = (cur.orders || []).filter(o => o.status === "pending_admin" && !o.hiddenFromAdmin).length;
+            const deliveredOrdersCount = (cur.orders || []).filter(o => o.status === "delivered").length;
+            const res = await fetch(`${BRIDGE_URL}/api/state`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chatId: String(cur.tgChatId || "").trim(),
+                buyerFeePercent: cur.buyerFeePercent,
+                sellerFeePercent: cur.sellerFeePercent,
+                siteRevenue: cur.siteRevenue,
+                pendingOrdersCount,
+                deliveredOrdersCount,
+                archiveCount: (cur.adminArchive || []).length,
+                listings: (cur.listings || []).map(l => ({ id: l.id, title: l.title, category: l.category, price: l.price, seller: l.seller, status: l.status })),
+                orders: (cur.orders || []).map(o => ({ id: o.orderId, buyerId: o.buyerId || null, buyerName: o.buyerName || "", title: o.item?.title || "", basePrice: o.basePrice ?? o.item?.price ?? 0, buyerFee: o.buyerFee ?? 0, paidAmount: o.paidAmount, status: o.status, deliveryCode: o.deliveryCode || "", buyerHandover: o.buyerHandover || null, payoutStage: getPayoutStage(o), sellerPayout: o.sellerPayout || null }))
+              })
+            });
+            const data = await res.json();
+            setBridgeConnected(Boolean(data?.ok));
+          } catch (_) {
+            setBridgeConnected(false);
+          }
+        };
+        syncWithBridge();
+        const interval = setInterval(syncWithBridge, 5000);
+        return () => clearInterval(interval);
+      }, []);
+
+      const handleSwitchAuthMode = (mode) => {
+        setAuthMode(mode);
+        setAuthError("");
+        setOwnerGateUnlocked(false);
+        setOwnerGateInput("");
+        setAuthFirstName("");
+        setAuthLastName("");
+        setAuthPassword("");
+      };
+
+      const handleUnlockOwnerGate = (e) => {
+        e.preventDefault();
+        setAuthError("");
+        if (ownerGateInput.trim() !== OWNER_GATE_PASSWORD) {
+          setAuthError("رمز دسترسی اشتباه است.");
+          return;
+        }
+        setOwnerGateUnlocked(true);
+        setOwnerGateInput("");
+      };
+
+      const handleAuthSubmit = (e) => {
+        e.preventDefault();
+        setAuthError("");
+        const firstName = authFirstName.trim();
+        const lastName = authLastName.trim();
+        const password = authPassword.trim();
+        if (!firstName || !lastName || !password) {
+          setAuthError("لطفاً نام، نام خانوادگی و رمز عبور را کامل وارد کنید.");
+          return;
+        }
+
+        if (authMode === "owner") {
+          if (!ownerGateUnlocked) {
+            setAuthError("ابتدا رمز دسترسی را وارد کنید.");
+            return;
+          }
+          const isValidOwner =
+            firstName.toLowerCase() === OWNER_CREDENTIALS.firstName.toLowerCase() &&
+            lastName.toLowerCase() === OWNER_CREDENTIALS.lastName.toLowerCase() &&
+            password === OWNER_CREDENTIALS.password;
+
+          if (!isValidOwner) {
+            setAuthError("نام، نام خانوادگی یا رمز مالک اشتباه است.");
+            return;
+          }
+
+          const currentUsers = loadUsers();
+          let ownerRecord = currentUsers.find(u => isOwnerAccount(u));
+          const normalizedUsers = currentUsers.map(u => ({ ...u, isOwner: false, isAdmin: false }));
+
+          if (!ownerRecord) {
+            ownerRecord = {
+              id: Date.now(),
+              firstName: OWNER_CREDENTIALS.firstName,
+              lastName: OWNER_CREDENTIALS.lastName,
+              password: OWNER_CREDENTIALS.password,
+              isOwner: true,
+              isAdmin: true
+            };
+            normalizedUsers.push(ownerRecord);
+          } else {
+            ownerRecord = { ...ownerRecord, isOwner: true, isAdmin: true };
+            for (let i = 0; i < normalizedUsers.length; i++) {
+              if (isOwnerAccount(normalizedUsers[i])) {
+                normalizedUsers[i] = { ...normalizedUsers[i], isOwner: true, isAdmin: true };
+              }
+            }
+          }
+
+          localStorage.setItem(USERS_KEY, JSON.stringify(normalizedUsers));
+          setUsers(normalizedUsers);
+          localStorage.setItem(OWNER_ID_KEY, String(ownerRecord.id));
+          const sessionUser = {
+            id: ownerRecord.id,
+            firstName: OWNER_CREDENTIALS.firstName,
+            lastName: OWNER_CREDENTIALS.lastName,
+            isOwner: true,
+            isAdmin: true
+          };
+          localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(sessionUser));
+          setCurrentUser(sessionUser);
+          setOwnerGateUnlocked(false);
+          setActiveTab("admin");
+          setAuthFirstName(""); setAuthLastName(""); setAuthPassword("");
+          return;
+        }
+
+        const currentUsers = loadUsers();
+        const activeSession = loadCurrentUser();
+
+        if (isOwnerAccount({ firstName, lastName }) && password === OWNER_CREDENTIALS.password) {
+          setAuthError("کاربر قبلاً وارد شده است.");
+          return;
+        }
+
+        if (authMode === "register") {
+          const exists = currentUsers.some(
+            u => u.firstName.toLowerCase() === firstName.toLowerCase() && u.lastName.toLowerCase() === lastName.toLowerCase()
+          );
+          if (exists) {
+            setAuthError("این نام کاربری تکراری است و قبلاً ثبت شده است.");
+            return;
+          }
+          const newUser = { id: Date.now(), firstName, lastName, password, isOwner: false, isAdmin: false };
+          const updatedUsers = [...currentUsers, newUser];
+          localStorage.setItem(USERS_KEY, JSON.stringify(updatedUsers));
+          setUsers(updatedUsers);
+          const sessionUser = { id: newUser.id, firstName, lastName, isOwner: false, isAdmin: false };
+          localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(sessionUser));
+          setCurrentUser(sessionUser);
+          setActiveTab("market");
+        } else {
+          const matched = currentUsers.find(
+            u =>
+              u.firstName.toLowerCase() === firstName.toLowerCase() &&
+              u.lastName.toLowerCase() === lastName.toLowerCase() &&
+              u.password === password
+          );
+          if (!matched) {
+            setAuthError("اطلاعات ورود اشتباه است.");
+            return;
+          }
+          if (
+            activeSession &&
+            activeSession.firstName?.toLowerCase() === firstName.toLowerCase() &&
+            activeSession.lastName?.toLowerCase() === lastName.toLowerCase()
+          ) {
+            setAuthError("این نام کاربری تکراری است و هم‌اکنون وارد شده است.");
+            return;
+          }
+          const sessionUser = {
+            id: matched.id,
+            firstName: matched.firstName,
+            lastName: matched.lastName,
+            isOwner: false,
+            isAdmin: false
+          };
+          localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(sessionUser));
+          setCurrentUser(sessionUser);
+          setActiveTab("market");
+        }
+        setAuthFirstName(""); setAuthLastName(""); setAuthPassword("");
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem(CURRENT_USER_KEY);
+        setCurrentUser(null);
+        setOwnerGateUnlocked(false);
+        setOwnerGateInput("");
+        setRolePanelOpen(false);
+        setAgentOpen(false);
+        setSupportOpen(false);
+        setAuthMode("login");
+        setActiveTab("market");
+      };
+
+      const handleRoleChange = (targetAdmin) => {
+        setRoleFeedback("");
+        if (!isOwner) return setRoleFeedback("⛔ فقط مالک اصلی اجازه تغییر نقش دارد.");
+        const fn = roleFirstName.trim().toLowerCase();
+        const ln = roleLastName.trim().toLowerCase();
+        const idx = users.findIndex(u => u.firstName.toLowerCase() === fn && u.lastName.toLowerCase() === ln);
+        if (idx === -1) return setRoleFeedback("کاربر پیدا نشد.");
+        if (isOwnerAccount(users[idx]) || String(users[idx].id) === String(savedOwnerId)) {
+          return setRoleFeedback("مالک اصلی قابل تغییر نیست.");
+        }
+        const updated = users.map((u, i) => (i === idx ? { ...u, isAdmin: targetAdmin, isOwner: false } : u));
+        localStorage.setItem(USERS_KEY, JSON.stringify(updated));
+        setUsers(updated);
+        setRoleFeedback(targetAdmin ? "✅ نقش ادمین برای این کاربر در لیست ثبت شد." : "♻️ دسترسی ادمین برداشته شد.");
+        setRoleFirstName(""); setRoleLastName("");
+      };
+
+      const handleOwnerDeleteListing = async (item) => {
+        if (!isOwner || !item) return;
+        if (!confirm(`آگهی «${item.title}» حذف شود؟`)) return;
+        const nextListings = listings.filter(l => l.id !== item.id);
+        setListings(nextListings);
+        setSelectedDetailId(null);
+        setLightboxOpen(false);
+        setActiveTab("market");
+        try { await syncStateNow({ listings: nextListings }); } catch (_) {}
+      };
+
+      const saveTelegramConfig = async () => {
+        localStorage.setItem("nexus_tg_token", tgToken.trim());
+        localStorage.setItem("nexus_tg_chat_id", tgChatId.trim());
+        try {
+          await fetch(`${BRIDGE_URL}/api/config`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: tgToken.trim(), chatId: tgChatId.trim() })
+          });
+          await syncStateNow({ tgChatId: tgChatId.trim() });
+        } catch (_) {}
+        setTgStatusMsg("✅ تنظیمات تلگرام ذخیره شد.");
+        setTimeout(() => setTgStatusMsg(""), 3000);
+      };
+
+      const exportBackupJSON = () => {
+        const data = { exportedAt: new Date().toISOString(), listings, orders, adminArchive, siteRevenue, todayProfit, buyerFeePercent, sellerFeePercent, changeChecklist };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `nexus-efootball-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setBackupMsg("✅ بکاپ JSON دانلود شد.");
+        setTimeout(() => setBackupMsg(""), 3000);
+      };
+
+      const importBackupJSON = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const p = JSON.parse(String(reader.result || "{}"));
+            const next = {
+              listings: Array.isArray(p.listings) ? p.listings : listings,
+              orders: Array.isArray(p.orders) ? p.orders : orders,
+              adminArchive: Array.isArray(p.adminArchive) ? p.adminArchive : adminArchive,
+              siteRevenue: typeof p.siteRevenue === "number" ? p.siteRevenue : siteRevenue,
+              buyerFeePercent: typeof p.buyerFeePercent === "number" ? p.buyerFeePercent : buyerFeePercent,
+              sellerFeePercent: typeof p.sellerFeePercent === "number" ? p.sellerFeePercent : sellerFeePercent
+            };
+            setListings(next.listings);
+            setOrders(next.orders);
+            setAdminArchive(next.adminArchive);
+            setSiteRevenue(next.siteRevenue);
+            if (typeof p.todayProfit === "number") setTodayProfit(p.todayProfit);
+            setBuyerFeePercent(next.buyerFeePercent);
+            setSellerFeePercent(next.sellerFeePercent);
+            if (p.changeChecklist) setChangeChecklist(p.changeChecklist);
+            await syncCloudSnapshot(next);
+            setBackupMsg("✅ بکاپ بازیابی و در Firebase همگام شد.");
+          } catch {
+            setBackupMsg("⚠️ فایل JSON نامعتبر است.");
+          }
+          setTimeout(() => setBackupMsg(""), 3000);
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      };
+
+      const resetDemoData = async () => {
+        if (!confirm("همه داده‌ها به حالت اولیه برگردند؟")) return;
+        setListings(INITIAL_LISTINGS);
+        setOrders([]);
+        setAdminArchive([]);
+        setChangeChecklist({});
+        setSiteRevenue(420000);
+        setTodayProfit(0);
+        setBuyerFeePercent(5);
+        setSellerFeePercent(5);
+        localStorage.removeItem(LISTINGS_KEY);
+        localStorage.removeItem(ORDERS_KEY);
+        localStorage.removeItem(ARCHIVE_KEY);
+        localStorage.removeItem(CHECKLIST_KEY);
+        localStorage.setItem(REVENUE_KEY, "420000");
+        localStorage.setItem(TODAY_PROFIT_KEY, "0");
+        localStorage.setItem(BUYER_FEE_KEY, "5");
+        localStorage.setItem(SELLER_FEE_KEY, "5");
+        await syncCloudSnapshot({ listings: INITIAL_LISTINGS, orders: [], adminArchive: [], siteRevenue: 420000, buyerFeePercent: 5, sellerFeePercent: 5 });
+        setBackupMsg("♻️ ریست انجام شد.");
+        setTimeout(() => setBackupMsg(""), 3000);
+      };
+
+      const toggleChecklistItem = (orderId, key) => {
+        setChangeChecklist(prev => ({ ...prev, [orderId]: { ...(prev[orderId] || {}), [key]: !prev[orderId]?.[key] } }));
+        setOrders(prev => prev.map(o => (o.orderId === orderId ? { ...o, adminReviewStarted: true } : o)));
+      };
+
+      const openListingDetail = (id) => {
+        setSelectedDetailId(id);
+        setZoomLevel(1);
+        setActiveTab("detail");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+
+      const handleImageFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 1.5 * 1024 * 1024) return alert("حجم عکس زیر ۱.۵ مگابایت باشد.");
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" && setNewImage(reader.result);
+        reader.readAsDataURL(file);
+      };
+
+      const handleStartPurchase = (item) => {
+        setSelectedItem(item);
+        setCopiedCard(false);
+        setPaymentStep("gateway");
+      };
+
+      const handleConfirmPayment = async () => {
+        if (!selectedItem || !currentUser) return;
+        try {
+          const remoteListings = await cloudGet("listings");
+          if (Array.isArray(remoteListings)) {
+            const latest = remoteListings.find(l => l.id === selectedItem.id);
+            if (!latest || latest.status !== "available") {
+              setListings(remoteListings);
+              setPaymentStep("idle");
+              setSelectedItem(null);
+              return alert("این آگهی همین الان رزرو یا فروخته شده است.");
+            }
+          }
+        } catch (_) {}
+
+        const basePrice = Number(selectedItem.price || 0);
+        const buyerFee = Math.round(basePrice * (buyerFeePercent / 100));
+        const sellerFee = Math.round(basePrice * (sellerFeePercent / 100));
+        const totalFee = buyerFee + sellerFee;
+        const paidAmount = basePrice + buyerFee;
+        const sellerReceives = basePrice - sellerFee;
+        const newOrderId = Math.floor(1000 + Math.random() * 9000);
+
+        const nextListings = listings.map(l => (l.id === selectedItem.id ? { ...l, status: "in_review" } : l));
+        const newOrder = {
+          orderId: newOrderId,
+          buyerId: currentUser.id,
+          buyerName: currentFullName,
+          sellerId: selectedItem.sellerId || null,
+          createdAt: new Date().toLocaleString("fa-IR"),
+          item: selectedItem,
+          basePrice,
+          buyerFeePercent,
+          sellerFeePercent,
+          buyerFee,
+          sellerFee,
+          paidAmount,
+          sellerReceives,
+          siteProfit: totalFee,
+          status: "pending_admin",
+          adminReviewStarted: false,
+          payoutStatus: "waiting_card_sheba",
+          hiddenFromAdmin: false,
+          sellerRubika: selectedItem.sellerRubika || "ثبت نشده",
+          deliveryCode: "",
+          buyerHandover: null,
+          sellerPayout: null
+        };
+        const nextOrders = [newOrder, ...orders];
+        setListings(nextListings);
+        setOrders(nextOrders);
+        setPaymentStep("idle");
+        setSelectedItem(null);
+        setActiveTab("mine");
+        setMyTabSection("orders");
+        try { await syncStateNow({ listings: nextListings, orders: nextOrders }); } catch (_) {}
+        await sendToRealTelegram(`🚨 سفارش جدید #${newOrderId} | ${selectedItem.title} | مبلغ واریزی: ${formatPrice(paidAmount)}`);
+      };
+
+      const generateRandomCode = (orderId) => {
+        setAdminDeliveryCodes(prev => ({ ...prev, [orderId]: `NX-${Math.floor(100000 + Math.random() * 900000)}` }));
+      };
+
+      const handleAdminDeliverCode = async (order) => {
+        const code = (adminDeliveryCodes[order.orderId] || "").trim();
+        if (!code) return alert("کد اختصاصی را وارد یا تولید کنید.");
+        const newEmail = (adminNewEmails[order.orderId] || "").trim();
+        const newPass = (adminNewPasses[order.orderId] || "").trim();
+        const deliveredAt = new Date().toLocaleString("fa-IR");
+        const nextRevenue = siteRevenue + order.siteProfit;
+        const nextTodayProfit = todayProfit + order.siteProfit;
+        const nextListings = listings.map(l => (l.id === order.item.id ? { ...l, status: "sold" } : l));
+        const nextOrders = orders.map(o =>
+          o.orderId === order.orderId
+            ? {
+                ...o,
+                status: "delivered",
+                deliveredAt,
+                hiddenFromAdmin: true,
+                deliveryCode: code,
+                buyerHandover: newEmail || newPass ? { email: newEmail, pass: newPass } : null
+              }
+            : o
+        );
+        const archiveEntry = {
+          id: `sold-${order.orderId}-${Date.now()}`,
+          type: "sold",
+          orderId: order.orderId,
+          deliveryCode: code,
+          title: order.item?.title || "",
+          seller: order.item?.seller || "",
+          amount: order.basePrice ?? order.item?.price ?? 0,
+          date: deliveredAt,
+          reason: `کد ${code} فقط برای خریدار ثبت شد`,
+          payoutStage: getPayoutStage(order)
+        };
+        const nextArchive = [archiveEntry, ...adminArchive.filter(a => !(a.type === "sold" && a.orderId === order.orderId))];
+        setSiteRevenue(nextRevenue);
+        setTodayProfit(nextTodayProfit);
+        setListings(nextListings);
+        setOrders(nextOrders);
+        setAdminArchive(nextArchive);
+        try { await syncStateNow({ siteRevenue: nextRevenue, listings: nextListings, orders: nextOrders, adminArchive: nextArchive }); } catch (_) {}
+        await sendToRealTelegram(`✅ سفارش #${order.orderId} | کد اختصاصی: ${code} | اکانت: ${order.item.title} | خریدار: ${order.buyerName}`);
+      };
+
+      const handleAdminRejectOrder = async (order) => {
+        const reason = (rejectReasons[order.orderId] || "").trim() || "رد شده توسط مدیریت";
+        const rejectedAt = new Date().toLocaleString("fa-IR");
+        const nextOrders = orders.map(o => (o.orderId === order.orderId ? { ...o, status: "rejected", rejectReason: reason, hiddenFromAdmin: true } : o));
+        const nextListings = listings.filter(l => l.id !== order.item?.id);
+        const archiveEntry = {
+          id: `rej-${order.orderId}-${Date.now()}`,
+          type: "rejected",
+          orderId: order.orderId,
+          title: order.item?.title || "",
+          seller: order.item?.seller || "",
+          amount: order.basePrice ?? order.item?.price ?? 0,
+          date: rejectedAt,
+          reason,
+          payoutStage: "rejected"
+        };
+        const nextArchive = [archiveEntry, ...adminArchive];
+        setOrders(nextOrders);
+        setListings(nextListings);
+        setAdminArchive(nextArchive);
+        try { await syncStateNow({ orders: nextOrders, listings: nextListings, adminArchive: nextArchive }); } catch (_) {}
+      };
+
+      const handleSubmitSellerPayout = async (e, order) => {
+        e.preventDefault();
+        if (!isSellerOf(order)) return alert("فقط فروشنده این اکانت می‌تواند اطلاعات کارت و شبا ثبت کند.");
+        const form = sellerPayoutForms[order.orderId] || {};
+        if (!form.cardNumber?.trim() || !form.cardOwner?.trim() || !form.sheba?.trim()) return alert("کارت، نام و شبا را کامل وارد کنید.");
+        const payoutData = {
+          cardNumber: form.cardNumber.trim(),
+          cardOwner: form.cardOwner.trim(),
+          sheba: form.sheba.trim(),
+          amount: order.sellerReceives ?? order.basePrice ?? order.item?.price ?? 0,
+          submittedAt: new Date().toLocaleString("fa-IR"),
+          paidAt: null
+        };
+        const nextOrders = orders.map(o => (o.orderId === order.orderId ? { ...o, sellerPayout: payoutData, payoutStatus: "pending_admin_payout" } : o));
+        setOrders(nextOrders);
+        setSellerPayoutNotices(prev => ({ ...prev, [order.orderId]: "✅ ثبت شد و در انتظار واریز ادمین است." }));
+        try { await syncStateNow({ orders: nextOrders }); } catch (_) {}
+      };
+
+      const handleMarkSellerPaid = async (order) => {
+        const paidAt = new Date().toLocaleString("fa-IR");
+        const nextOrders = orders.map(o =>
+          o.orderId === order.orderId && o.sellerPayout ? { ...o, payoutStatus: "paid", sellerPayout: { ...o.sellerPayout, paidAt } } : o
+        );
+        const nextArchive = adminArchive.map(a => (a.type === "sold" && a.orderId === order.orderId ? { ...a, payoutStage: "paid" } : a));
+        setOrders(nextOrders);
+        setAdminArchive(nextArchive);
+        try { await syncStateNow({ orders: nextOrders, adminArchive: nextArchive }); } catch (_) {}
+      };
+
+      const handleCreateListing = async (e) => {
+        e.preventDefault();
+        if (!newTitle || !newPrice || !newSellerEmail || !newSellerPass || !newSellerRubika.trim()) return;
+        const newId = Date.now();
+        const created = {
+          id: newId,
+          title: newTitle,
+          category: "ای‌فوتبال",
+          price: Number(newPrice),
+          image: newImage.trim() || buildFallbackSvg(newId),
+          seller: currentFullName,
+          sellerId: currentUser.id,
+          sellerRubika: newSellerRubika.trim(),
+          sellerEmail: newSellerEmail,
+          sellerPass: newSellerPass,
+          status: "available",
+          isNew: true,
+          description: newDesc || "بررسی سلامت و چنج اکانت ای‌فوتبال توسط تیم مدیریت انجام می‌شود."
+        };
+        const nextListings = [created, ...listings];
+        setListings(nextListings);
+        try { await syncStateNow({ listings: nextListings }); } catch (_) {}
+        setNewTitle(""); setNewPrice(""); setNewDesc(""); setNewImage(""); setNewSellerRubika(""); setNewSellerEmail(""); setNewSellerPass("");
+        setMarketFilter("available");
+        setActiveTab("market");
+      };
+
+      const buildReportText = () =>
+        `📊 گزارش نکسوس ای‌فوتبال:\n• سود امروز: ${formatPrice(todayProfit)}\n• درآمد کل: ${formatPrice(siteRevenue)}\n• آگهی‌ها: ${listings.length}\n• سفارش‌های باز: ${orders.filter(o => o.status === "pending_admin" && !o.hiddenFromAdmin).length}`;
+
+      const applyFeeFromAgent = async (e) => {
+        e.preventDefault();
+        if (!isAdmin) return;
+        const num = Number(feeDraft);
+        if (Number.isNaN(num) || num < 0 || num > 100) return;
+        setBuyerFeePercent(num);
+        setSellerFeePercent(num);
+        setFeeEditorOpen(false);
+        setAgentMessages(prev => [...prev, { sender: "user", text: `کارمزد ${num}٪` }, { sender: "bot", text: `✅ کارمزد خریدار و فروشنده روی ${num}٪ تنظیم شد و در ابر ذخیره ماند.` }]);
+        try { await syncStateNow({ buyerFeePercent: num, sellerFeePercent: num }); } catch (_) {}
+      };
+
+      const runAgentOption = async (key) => {
+        if (!isAdmin) return;
+        let label = "گزارش";
+        let reply = buildReportText();
+        if (key === "users") {
+          label = "کاربران";
+          reply = `👥 تعداد کاربران: ${users.length}`;
+        } else if (key === "send_tg") {
+          label = "ارسال به تلگرام";
+          await sendToRealTelegram(buildReportText());
+          reply = "📩 ارسال شد.";
+        }
+        setAgentMessages(prev => [...prev, { sender: "user", text: label }, { sender: "bot", text: reply }]);
+      };
+
+      const handleAgentCommand = async (e) => {
+        e.preventDefault();
+        if (!isAdmin || !agentInput.trim()) return;
+        const q = agentInput.trim();
+        setAgentInput("");
+        setAgentMessages(prev => [...prev, { sender: "user", text: q }, { sender: "bot", text: buildReportText() }]);
+      };
+
+      if (!currentUser) {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="w-full max-w-md bg-[#0d1530]/95 glass-modal border border-sky-500/30 rounded-3xl p-6 md:p-8 space-y-5">
+              <div className="flex items-center gap-3 justify-center">
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center font-black text-xl text-white">EF</div>
+                <div>
+                  <h1 className="font-bold text-xl text-white">Nexus eFootball</h1>
+                  <p className="text-xs text-cyan-300/80">
+                    {authMode === "owner" ? "ورود اختصاصی مالک" : "ورود یا ثبت‌نام"}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 bg-[#060a18] p-1.5 rounded-2xl border border-sky-500/20">
+                <button type="button" onClick={() => handleSwitchAuthMode("register")} className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold ${authMode === "register" ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white" : "text-slate-400"}`}>ثبت‌نام</button>
+                <button type="button" onClick={() => handleSwitchAuthMode("login")} className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold ${authMode === "login" ? "bg-gradient-to-r from-cyan-600 to-sky-500 text-white" : "text-slate-400"}`}>ورود</button>
+                <button type="button" onClick={() => handleSwitchAuthMode("owner")} className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold ${authMode === "owner" ? "bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950" : "text-amber-300/90"}`}>ورود مالک</button>
+              </div>
+
+              {authMode === "owner" && !ownerGateUnlocked ? (
+                <form onSubmit={handleUnlockOwnerGate} className="space-y-3.5">
+                  <div className="bg-[#060a18] border border-amber-400/30 rounded-xl p-3 text-xs text-amber-200">
+                    برای نمایش فرم ورود مالک، ابتدا رمز دسترسی را وارد کنید.
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    placeholder="رمز دسترسی ورود مالک"
+                    value={ownerGateInput}
+                    onChange={e => setOwnerGateInput(e.target.value)}
+                    className="w-full bg-[#060a18] border border-amber-400/35 rounded-xl px-4 py-3 text-sm text-white outline-none"
+                  />
+                  {authError && <div className="bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs rounded-xl p-3">{authError}</div>}
+                  <button type="submit" className="w-full py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950">
+                    تایید رمز و نمایش فرم
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+                  <input type="text" required placeholder={authMode === "owner" ? "نام مالک" : "نام"} value={authFirstName} onChange={e => setAuthFirstName(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+                  <input type="text" required placeholder={authMode === "owner" ? "نام خانوادگی مالک" : "نام خانوادگی"} value={authLastName} onChange={e => setAuthLastName(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+                  <input type="password" required placeholder={authMode === "owner" ? "رمز مالک" : "رمز عبور"} value={authPassword} onChange={e => setAuthPassword(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+                  {authError && <div className="bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs rounded-xl p-3">{authError}</div>}
+                  <button type="submit" className={`w-full py-3 rounded-xl font-bold text-sm ${authMode === "owner" ? "bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950" : "text-white bg-gradient-to-r from-blue-600 to-cyan-500"}`}>
+                    {authMode === "owner" ? "ورود به پنل مدیریت" : authMode === "register" ? "ساخت اکانت" : "ورود"}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      const myListings = listings.filter(l => l.sellerId === currentUser.id || l.seller === currentFullName);
+      const myOrders = orders.filter(o => isBuyerOf(o) || isSellerOf(o));
+      const adminPendingOrders = orders.filter(o => o.status === "pending_admin" && !o.hiddenFromAdmin);
+      const pendingAdminPayoutOrders = orders.filter(o => getPayoutStage(o) === "pending_admin_payout");
+      const filteredListings = listings.filter(item =>
+        marketFilter === "available" ? !isListingSold(item) : marketFilter === "sold" ? isListingSold(item) : true
+      );
+      const filteredArchive = adminArchive.filter(item => (archiveFilter === "all" ? true : item.type === archiveFilter));
+      const detailItem = listings.find(l => l.id === selectedDetailId) || null;
+
+      const lookupQuery = codeLookup.trim().toLowerCase();
+      const matchedCodeOrders = orders.filter(o => {
+        if (!o.deliveryCode) return false;
+        if (!lookupQuery) return true;
+        return String(o.deliveryCode).toLowerCase().includes(lookupQuery) || String(o.orderId).includes(lookupQuery);
+      });
+
+      const modalBasePrice = Number(selectedItem?.price || 0);
+      const modalBuyerFee = Math.round(modalBasePrice * (buyerFeePercent / 100));
+      const modalTotalPayable = modalBasePrice + modalBuyerFee;
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          <header className="bg-[#080d22]/90 backdrop-blur-md border-b border-sky-500/25 sticky top-0 z-40">
+            <div className="max-w-7xl mx-auto px-3 md:px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center font-black text-base text-white">EF</div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h1 className="font-bold text-sm md:text-lg text-white">Nexus eFootball</h1>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-cyan-300 border border-sky-400/30">
+                        {isOwner ? "مالک" : "کاربر"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">{currentFullName} • ابر: {cloudConnected ? "🟢" : "⚪"} • پل: {bridgeConnected ? "🟢" : "⚪"}</p>
+                  </div>
+                </div>
+                <button onClick={handleLogout} className="md:hidden px-3 py-1.5 rounded-lg text-xs font-bold text-rose-300 bg-rose-950/60">خروج</button>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 bg-[#0d1530] p-1.5 rounded-xl border border-sky-500/25">
+                <button onClick={() => setActiveTab("market")} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${activeTab === "market" || activeTab === "detail" ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white" : "text-slate-300"}`}>⚽ فروشگاه</button>
+                <button onClick={() => setActiveTab("mine")} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${activeTab === "mine" ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white" : "text-slate-300"}`}>📁 سفارش‌های من ({myOrders.length})</button>
+                <button type="button" onClick={() => setSupportOpen(o => !o)} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${supportOpen ? "bg-cyan-500 text-slate-950 font-bold" : "text-cyan-300"}`}>💬 پشتیبانی</button>
+                <button onClick={() => setActiveTab("create")} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${activeTab === "create" ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white" : "text-slate-300"}`}>➕ ثبت آگهی</button>
+                {isAdmin && (
+                  <>
+                    <button onClick={() => setActiveTab("admin")} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${activeTab === "admin" ? "bg-cyan-500 text-slate-950 font-bold" : "text-cyan-300"}`}>🛡️ مدیریت ({adminPendingOrders.length + pendingAdminPayoutOrders.length})</button>
+                    <button type="button" onClick={() => setAgentOpen(o => !o)} className={`shrink-0 px-3 py-2 rounded-lg text-xs md:text-sm font-medium ${agentOpen ? "bg-blue-600 text-white" : "text-sky-300"}`}>🤖 ایجنت</button>
+                  </>
+                )}
+                <button onClick={handleLogout} className="hidden md:inline-flex shrink-0 px-3 py-2 rounded-lg text-xs font-medium text-rose-300 hover:bg-rose-950/60">خروج</button>
+              </div>
+            </div>
+
+            {supportOpen && (
+              <div className="max-w-7xl mx-auto px-3 md:px-4 pb-3">
+                <div className="bg-[#0d1530] border border-cyan-400/40 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-cyan-300">💬 پشتیبانی و تحویل اکانت</span>
+                    <button onClick={() => setSupportOpen(false)} className="text-slate-400">بستن</button>
+                  </div>
+                  <button type="button" onClick={() => copyWithFeedback("sup", SUPPORT_TG_HANDLE)} dir="ltr" className="w-full flex justify-between bg-[#060a18] border border-sky-500/30 rounded-xl px-3 py-2 font-mono text-white">
+                    <span>{SUPPORT_TG_HANDLE}</span>
+                    <span className="font-sans text-cyan-300">{copiedSupport || copiedKey === "sup" ? "✅ کپی شد" : "کپی"}</span>
+                  </button>
+                  <p className="text-slate-200">{BACKUP_CODE_NOTICE}</p>
+                </div>
+              </div>
+            )}
+          </header>
+
+          <main className="flex-1 max-w-7xl w-full mx-auto px-3 md:px-4 py-4 md:py-8">
+            {activeTab === "detail" && detailItem && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button onClick={() => setActiveTab("market")} className="bg-[#0d1530] border border-sky-500/30 text-white px-4 py-2 rounded-xl text-xs md:text-sm">← بازگشت به فروشگاه</button>
+                  <div className="flex items-center gap-1.5 bg-[#0d1530] border border-sky-500/25 rounded-xl p-1">
+                    <button onClick={() => setZoomLevel(z => Math.max(1, Number((z - 0.5).toFixed(1))))} className="px-2.5 py-1 rounded-lg bg-[#060a18] text-sm font-bold">-</button>
+                    <span className="text-xs px-1.5 font-mono tabular-nums">{Math.round(zoomLevel * 100)}%</span>
+                    <button onClick={() => setZoomLevel(z => Math.min(3, Number((z + 0.5).toFixed(1))))} className="px-2.5 py-1 rounded-lg bg-[#060a18] text-sm font-bold">+</button>
+                    <button onClick={() => setLightboxOpen(true)} className="px-2.5 py-1 rounded-lg bg-blue-600 text-xs">تمام‌صفحه</button>
+                    {isOwner && <button onClick={() => handleOwnerDeleteListing(detailItem)} className="px-2.5 py-1 rounded-lg bg-rose-600 text-xs">حذف</button>}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 md:p-6">
+                  <div className="overflow-auto rounded-2xl border border-sky-500/20 bg-[#060a18] max-h-[420px] flex items-center justify-center">
+                    <img src={getListingImage(detailItem)} alt={detailItem.title} style={{ transform: `scale(${zoomLevel})`, transformOrigin: "center" }} className="w-full h-auto object-contain transition-transform" />
+                  </div>
+                  <div className="space-y-4">
+                    <h2 className="text-xl font-bold text-white">{detailItem.title}</h2>
+                    <p className="text-sm text-slate-300 leading-relaxed">{detailItem.description}</p>
+                    <div className="bg-[#060a18] border border-sky-500/20 rounded-xl p-4 space-y-2 text-sm tabular-nums">
+                      <div className="flex justify-between"><span className="text-slate-400">قیمت پایه اکانت:</span><span className="font-bold text-cyan-300">{formatPrice(detailItem.price)}</span></div>
+                      <div className="flex justify-between"><span className="text-slate-400">حق واسطه خریدار ({buyerFeePercent}٪):</span><span className="text-sky-200">{formatPrice(Math.round(detailItem.price * (buyerFeePercent / 100)))}</span></div>
+                      <div className="flex justify-between border-t border-sky-500/20 pt-2"><span className="text-white font-bold">باید مبلغ واریز کنید:</span><span className="font-black text-emerald-300">{formatPrice(detailItem.price + Math.round(detailItem.price * (buyerFeePercent / 100)))}</span></div>
+                    </div>
+                    {!isListingSold(detailItem) ? (
+                      <button onClick={() => handleStartPurchase(detailItem)} className="w-full py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-blue-600 to-cyan-500 text-white">خرید امن با واسطه</button>
+                    ) : (
+                      <div className="py-3 rounded-xl text-center text-sm font-bold bg-slate-800 text-slate-400">فروخته شد</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "market" && (
+              <div className="space-y-6">
+                <section className="neon-hero-banner border border-sky-400/30 rounded-3xl p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div className="space-y-2">
+                    <h2 className="text-2xl md:text-3xl font-black text-white">بازار امن اکانت‌های eFootball</h2>
+                    <p className="text-sm text-cyan-100/85">همگام‌سازی ابری برای همه کاربران + چنج و ایمن‌سازی توسط مدیریت</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => setMarketFilter("all")} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${marketFilter === "all" ? "bg-cyan-400 text-slate-950" : "bg-[#060a18]/80 text-slate-200"}`}>همه ({listings.length})</button>
+                    <button onClick={() => setMarketFilter("available")} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${marketFilter === "available" ? "bg-emerald-400 text-slate-950" : "bg-[#060a18]/80 text-slate-200"}`}>موجود</button>
+                    <button onClick={() => setMarketFilter("sold")} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${marketFilter === "sold" ? "bg-slate-300 text-slate-950" : "bg-[#060a18]/80 text-slate-200"}`}>فروخته‌شده</button>
+                  </div>
+                </section>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredListings.map(item => {
+                    const sold = isListingSold(item);
+                    const fee = Math.round(item.price * (buyerFeePercent / 100));
+                    return (
+                      <div key={item.id} className="bg-[#0d1530] border border-sky-500/25 rounded-2xl overflow-hidden neon-card-hover flex flex-col">
+                        <img src={getListingImage(item)} alt={item.title} onClick={() => openListingDetail(item.id)} className="w-full h-44 object-cover cursor-pointer" />
+                        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <h3 className="font-bold text-white text-sm leading-snug">{item.title}</h3>
+                            <p className="text-xs text-slate-400">فروشنده: {item.seller}</p>
+                            <div className="text-xs text-cyan-300 tabular-nums">قیمت اکانت: {formatPrice(item.price)} + حق واسطه: {formatPrice(fee)}</div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button onClick={() => openListingDetail(item.id)} className="flex-1 py-2 rounded-xl text-xs font-bold bg-[#060a18] border border-sky-500/30 text-cyan-200">جزئیات</button>
+                            {sold ? (
+                              <span className="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 text-center">فروخته شد</span>
+                            ) : (
+                              <button onClick={() => handleStartPurchase(item)} className="flex-1 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-600 to-cyan-500 text-white">خرید</button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "mine" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-bold text-white">سفارش‌ها و آگهی‌های من</h2>
+                  <div className="flex gap-2 bg-[#0d1530] p-1 rounded-xl border border-sky-500/25 text-xs">
+                    <button onClick={() => setMyTabSection("orders")} className={`px-3 py-1.5 rounded-lg font-bold ${myTabSection === "orders" ? "bg-cyan-500 text-slate-950" : "text-slate-300"}`}>سفارش‌ها ({myOrders.length})</button>
+                    <button onClick={() => setMyTabSection("listings")} className={`px-3 py-1.5 rounded-lg font-bold ${myTabSection === "listings" ? "bg-cyan-500 text-slate-950" : "text-slate-300"}`}>آگهی‌های من ({myListings.length})</button>
+                  </div>
+                </div>
+
+                {myTabSection === "listings" ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {myListings.length === 0 ? (
+                      <div className="bg-[#0d1530] border border-sky-500/20 rounded-2xl p-6 text-xs text-slate-400">آگهی ثبت نکرده‌اید.</div>
+                    ) : (
+                      myListings.map(l => (
+                        <div key={l.id} className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 flex justify-between items-center text-xs">
+                          <div><div className="font-bold text-white text-sm">{l.title}</div><div className="text-cyan-300 tabular-nums mt-1">{formatPrice(l.price)}</div></div>
+                          <span className="px-2.5 py-1 rounded-full bg-sky-500/15 text-cyan-300">{isListingSold(l) ? "فروخته شد" : "فعال"}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : myOrders.length === 0 ? (
+                  <div className="bg-[#0d1530] border border-sky-500/20 rounded-2xl p-8 text-center text-sm text-slate-400">هنوز سفارشی ثبت نشده است.</div>
+                ) : (
+                  <div className="space-y-4">
+                    {myOrders.map(order => {
+                      const buyer = isBuyerOf(order);
+                      const seller = isSellerOf(order);
+                      const payoutStage = getPayoutStage(order);
+                      const form = sellerPayoutForms[order.orderId] || { cardNumber: "", cardOwner: "", sheba: "" };
+
+                      return (
+                        <div key={order.orderId} className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                          <div className="flex flex-wrap justify-between items-center gap-2">
+                            <div><span className="font-bold text-white">سفارش #{order.orderId}</span><span className="text-xs text-slate-400 mr-2">{order.item?.title}</span></div>
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-sky-500/15 text-cyan-300">{order.status === "delivered" ? "تحویل داده شد" : order.status === "rejected" ? "رد شد" : "در انتظار بررسی ادمین"}</span>
+                          </div>
+                          <OrderTimeline order={order} />
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-[#060a18] p-3 rounded-xl border border-sky-500/15 tabular-nums">
+                            <div>مبلغ اکانت: <strong className="text-white">{formatPrice(order.basePrice ?? order.item?.price)}</strong></div>
+                            <div>حق واسطه خریدار: <strong className="text-cyan-300">{formatPrice(order.buyerFee || 0)}</strong></div>
+                            <div>مبلغ واریزی: <strong className="text-emerald-300">{formatPrice(order.paidAmount)}</strong></div>
+                          </div>
+                          {order.status === "delivered" && buyer && order.deliveryCode && (
+                            <div className="bg-emerald-950/50 border border-emerald-400/40 rounded-xl p-3.5 space-y-2">
+                              <div className="text-xs font-bold text-emerald-300">🔐 کد اختصاصی تحویل شما (فقط برای شما قابل مشاهده است):</div>
+                              <button type="button" onClick={() => copyWithFeedback(`code-${order.orderId}`, order.deliveryCode)} className="w-full flex items-center justify-between bg-[#060a18] border border-emerald-400/40 rounded-xl px-4 py-2.5 font-mono text-sm text-white">
+                                <span>{order.deliveryCode}</span>
+                                <span className="font-sans text-xs text-emerald-300">{copiedKey === `code-${order.orderId}` ? "✅ کپی شد" : "کپی کد"}</span>
+                              </button>
+                              <p className="text-xs text-slate-200">این کد را در تلگرام یا روبیکا به {SUPPORT_TG_HANDLE} بفرستید تا جیمیل و رمز اکانت را تحویل بگیرید.</p>
+                            </div>
+                          )}
+                          {order.status === "delivered" && !buyer && (
+                            <div className="bg-[#060a18] border border-sky-500/20 rounded-xl p-3 text-xs text-slate-400">کد اختصاصی تحویل فقط برای خریدار این سفارش نمایش داده می‌شود.</div>
+                          )}
+                          {order.status === "delivered" && seller && (
+                            <div className="bg-[#060a18] border border-sky-500/25 rounded-xl p-3.5 space-y-2.5">
+                              <div className="flex justify-between items-center text-xs">
+                                <span className="font-bold text-cyan-300">تسویه فروشنده ({formatPrice(order.sellerReceives ?? order.basePrice)})</span>
+                                <span className="text-amber-300">{getPayoutStageLabel(payoutStage)}</span>
+                              </div>
+                              {!order.sellerPayout ? (
+                                <form onSubmit={e => handleSubmitSellerPayout(e, order)} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  <input type="text" placeholder="شماره کارت" value={form.cardNumber} onChange={e => setSellerPayoutForms(p => ({ ...p, [order.orderId]: { ...form, cardNumber: e.target.value } }))} className="bg-[#0d1530] border border-sky-500/25 rounded-lg px-3 py-2 text-xs text-white" />
+                                  <input type="text" placeholder="نام صاحب کارت" value={form.cardOwner} onChange={e => setSellerPayoutForms(p => ({ ...p, [order.orderId]: { ...form, cardOwner: e.target.value } }))} className="bg-[#0d1530] border border-sky-500/25 rounded-lg px-3 py-2 text-xs text-white" />
+                                  <div className="flex gap-1.5">
+                                    <input type="text" placeholder="شماره شبا" value={form.sheba} onChange={e => setSellerPayoutForms(p => ({ ...p, [order.orderId]: { ...form, sheba: e.target.value } }))} className="flex-1 bg-[#0d1530] border border-sky-500/25 rounded-lg px-3 py-2 text-xs text-white" />
+                                    <button type="submit" className="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">ثبت</button>
+                                  </div>
+                                </form>
+                              ) : (
+                                <div className="text-xs text-slate-300">کارت: {order.sellerPayout.cardNumber} — {order.sellerPayout.cardOwner}</div>
+                              )}
+                              {sellerPayoutNotices[order.orderId] && <div className="text-xs text-emerald-300">{sellerPayoutNotices[order.orderId]}</div>}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === "create" && (
+              <div className="max-w-2xl mx-auto bg-[#0d1530] border border-sky-500/25 rounded-2xl p-5 md:p-6 space-y-4">
+                <h2 className="text-lg font-bold text-white">ثبت آگهی جدید ({newCategory})</h2>
+                <form onSubmit={handleCreateListing} className="space-y-3">
+                  <input type="text" required placeholder="عنوان آگهی" value={newTitle} onChange={e => setNewTitle(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <input type="number" required placeholder="قیمت پایه به تومان" value={newPrice} onChange={e => setNewPrice(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <input type="text" required placeholder="آیدی روبیکا یا تلگرام فروشنده" value={newSellerRubika} onChange={e => setNewSellerRubika(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <input type="email" required placeholder="جیمیل/ایمیل اکانت (برای بررسی ادمین)" value={newSellerEmail} onChange={e => setNewSellerEmail(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <input type="text" required placeholder="رمز فعلی اکانت" value={newSellerPass} onChange={e => setNewSellerPass(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <input type="file" accept="image/*" onChange={handleImageFileChange} className="w-full text-xs text-slate-300" />
+                  <textarea rows={3} placeholder="توضیحات اکانت" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="w-full bg-[#060a18] border border-sky-500/25 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <button type="submit" className="w-full py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-blue-600 to-cyan-500 text-white">انتشار آگهی</button>
+                </form>
+              </div>
+            )}
+
+            {activeTab === "admin" && isAdmin && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 tabular-nums">
+                  <div className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4"><div className="text-xs text-slate-400">درآمد کل</div><div className="text-base font-black text-emerald-300 mt-1">{formatPrice(siteRevenue)}</div></div>
+                  <div className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4"><div className="text-xs text-slate-400">سود امروز</div><div className="text-base font-black text-cyan-300 mt-1">{formatPrice(todayProfit)}</div></div>
+                  <div className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4"><div className="text-xs text-slate-400">کارمزد خریدار/فروشنده</div><div className="text-base font-black text-sky-300 mt-1">{buyerFeePercent}٪ / {sellerFeePercent}٪</div></div>
+                  <div className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4"><div className="text-xs text-slate-400">تسویه فروشنده</div><div className="text-base font-black text-amber-300 mt-1">{pendingAdminPayoutOrders.length}</div></div>
+                </div>
+
+                <section className="bg-[#0d1530] border border-cyan-400/35 rounded-2xl p-4 md:p-5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <h3 className="font-bold text-cyan-300 text-sm md:text-base">🔎 جستجو و تشخیص اکانت با کد اختصاصی (فقط مالک)</h3>
+                    <input type="text" placeholder="کد NX-... یا شماره سفارش" value={codeLookup} onChange={e => setCodeLookup(e.target.value)} className="bg-[#060a18] border border-sky-500/30 rounded-xl px-3.5 py-2 text-xs text-white w-full sm:w-64" />
+                  </div>
+                  {matchedCodeOrders.length === 0 ? (
+                    <p className="text-xs text-slate-400">کدی مطابق جستجو پیدا نشد.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {matchedCodeOrders.map(o => (
+                        <div key={o.orderId} className="bg-[#060a18] border border-sky-500/20 rounded-xl p-3 text-xs flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                          <div className="space-y-1">
+                            <div><strong className="text-emerald-300 font-mono">{o.deliveryCode}</strong> — سفارش #{o.orderId} — <strong>{o.item?.title}</strong></div>
+                            <div className="text-slate-300">خریدار: {o.buyerName} | فروشنده: {o.item?.seller}</div>
+                            {o.buyerHandover && <div className="text-cyan-200">جیمیل جدید: {o.buyerHandover.email || "—"} | رمز جدید: {o.buyerHandover.pass || "—"}</div>}
+                          </div>
+                          <button type="button" onClick={() => copyWithFeedback(`adm-${o.orderId}`, o.deliveryCode)} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold shrink-0">{copiedKey === `adm-${o.orderId}` ? "✅ کپی شد" : "کپی کد"}</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="space-y-3">
+                  <h3 className="font-bold text-white">سفارش‌های در انتظار تایید و تولید کد</h3>
+                  {adminPendingOrders.length === 0 ? (
+                    <div className="bg-[#0d1530] border border-sky-500/20 rounded-2xl p-6 text-center text-xs text-slate-400">سفارش بازی وجود ندارد.</div>
+                  ) : (
+                    adminPendingOrders.map(order => {
+                      const codeVal = adminDeliveryCodes[order.orderId] || "";
+                      const checklist = changeChecklist[order.orderId] || {};
+                      return (
+                        <div key={order.orderId} className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                          <div className="flex flex-wrap justify-between gap-2 text-xs">
+                            <strong className="text-white text-sm">سفارش #{order.orderId} — {order.item?.title}</strong>
+                            <span className="text-emerald-300 tabular-nums">مبلغ واریزی: {formatPrice(order.paidAmount)}</span>
+                          </div>
+                          <div className="text-xs text-slate-300">خریدار: {order.buyerName} | ایمیل فعلی فروشنده: {order.item?.sellerEmail} | رمز فعلی: {order.item?.sellerPass}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {CHANGE_CHECKLIST_ITEMS.map(ch => (
+                              <label key={ch.key} className="flex items-center gap-2 bg-[#060a18] border border-sky-500/15 rounded-lg px-3 py-2 text-xs cursor-pointer">
+                                <input type="checkbox" checked={Boolean(checklist[ch.key])} onChange={() => toggleChecklistItem(order.orderId, ch.key)} />
+                                <span>{ch.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="text" placeholder="جیمیل/ایمیل جدید پس از چنج" value={adminNewEmails[order.orderId] || ""} onChange={e => setAdminNewEmails(p => ({ ...p, [order.orderId]: e.target.value }))} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                            <input type="text" placeholder="رمز جدید پس از چنج" value={adminNewPasses[order.orderId] || ""} onChange={e => setAdminNewPasses(p => ({ ...p, [order.orderId]: e.target.value }))} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <input type="text" placeholder="کد اختصاصی (مثلاً NX-123456)" value={codeVal} onChange={e => setAdminDeliveryCodes(p => ({ ...p, [order.orderId]: e.target.value }))} className="flex-1 min-w-[180px] bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs font-mono text-white" />
+                            <button type="button" onClick={() => generateRandomCode(order.orderId)} className="px-3 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold">تولید کد</button>
+                            <button type="button" onClick={() => handleAdminDeliverCode(order)} className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">تایید و ثبت کد برای خریدار</button>
+                          </div>
+                          <div className="flex gap-2">
+                            <input type="text" placeholder="دلیل رد سفارش" value={rejectReasons[order.orderId] || ""} onChange={e => setRejectReasons(p => ({ ...p, [order.orderId]: e.target.value }))} className="flex-1 bg-[#060a18] border border-rose-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                            <button type="button" onClick={() => handleAdminRejectOrder(order)} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">رد سفارش</button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </section>
+
+                {pendingAdminPayoutOrders.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="font-bold text-white">تسویه با فروشندگان</h3>
+                    {pendingAdminPayoutOrders.map(order => (
+                      <div key={order.orderId} className="bg-[#0d1530] border border-amber-400/35 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div><strong>سفارش #{order.orderId}</strong> — مبلغ: <span className="text-emerald-300 tabular-nums">{formatPrice(order.sellerPayout?.amount)}</span> — کارت: {order.sellerPayout?.cardNumber} ({order.sellerPayout?.cardOwner})</div>
+                        <button type="button" onClick={() => handleMarkSellerPaid(order)} className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">ثبت واریز انجام شد</button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                <section className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-bold text-white text-sm">آرشیو و بکاپ</h3>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <button onClick={() => setArchiveFilter("all")} className={`px-2.5 py-1 rounded-lg ${archiveFilter === "all" ? "bg-cyan-500 text-slate-950 font-bold" : "bg-[#060a18]"}`}>همه</button>
+                      <button onClick={() => setArchiveFilter("sold")} className={`px-2.5 py-1 rounded-lg ${archiveFilter === "sold" ? "bg-emerald-500 text-slate-950 font-bold" : "bg-[#060a18]"}`}>فروخته‌شده</button>
+                      <button onClick={() => setArchiveFilter("rejected")} className={`px-2.5 py-1 rounded-lg ${archiveFilter === "rejected" ? "bg-rose-500 text-white font-bold" : "bg-[#060a18]"}`}>ردشده</button>
+                      <button onClick={exportBackupJSON} className="px-2.5 py-1 rounded-lg bg-blue-600 text-white">بکاپ JSON</button>
+                      <label className="px-2.5 py-1 rounded-lg bg-sky-700 text-white cursor-pointer">بازیابی<input type="file" accept=".json" onChange={importBackupJSON} className="hidden" /></label>
+                      {isOwner && <button onClick={resetDemoData} className="px-2.5 py-1 rounded-lg bg-rose-700 text-white">ریست</button>}
+                    </div>
+                  </div>
+                  {backupMsg && <div className="text-xs text-emerald-300">{backupMsg}</div>}
+                  <div className="space-y-2 max-h-56 overflow-y-auto text-xs">
+                    {filteredArchive.map(a => (
+                      <div key={a.id} className="bg-[#060a18] border border-sky-500/15 rounded-xl p-3 flex justify-between gap-2">
+                        <div><strong>#{a.orderId}</strong> — {a.title} ({a.reason})</div>
+                        <span className="text-slate-400 shrink-0">{a.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {isOwner && (
+                  <section className="bg-[#0d1530] border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="font-bold text-cyan-300 text-sm">مدیریت نقش‌ها و تنظیمات تلگرام (مالک اصلی)</h3>
+                      <button type="button" onClick={() => setRolePanelOpen(o => !o)} className="text-xs px-3 py-1.5 rounded-lg bg-[#060a18] border border-sky-500/30">{rolePanelOpen ? "بستن" : "تغییر نقش"}</button>
+                    </div>
+                    {rolePanelOpen && (
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        <input type="text" placeholder="نام" value={roleFirstName} onChange={e => setRoleFirstName(e.target.value)} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                        <input type="text" placeholder="نام خانوادگی" value={roleLastName} onChange={e => setRoleLastName(e.target.value)} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                        <button type="button" onClick={() => handleRoleChange(true)} className="rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs py-2">ارتقا به ادمین</button>
+                        <button type="button" onClick={() => handleRoleChange(false)} className="rounded-xl bg-rose-600 text-white font-bold text-xs py-2">حذف ادمین</button>
+                        {roleFeedback && <div className="sm:col-span-4 text-xs text-cyan-200">{roleFeedback}</div>}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input type="password" placeholder="توکن ربات تلگرام" value={tgToken} onChange={e => setTgToken(e.target.value)} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                      <input type="text" placeholder="Chat ID ادمین" value={tgChatId} onChange={e => setTgChatId(e.target.value)} className="bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                      <button type="button" onClick={saveTelegramConfig} className="rounded-xl bg-blue-600 text-white font-bold text-xs py-2">ذخیره تلگرام</button>
+                    </div>
+                    {tgStatusMsg && <div className="text-xs text-emerald-300">{tgStatusMsg}</div>}
+                    <div className="bg-[#060a18] border border-sky-500/15 rounded-xl p-3 space-y-1 max-h-40 overflow-y-auto text-xs">
+                      {telegramLogs.map((l, i) => <div key={i} className="text-slate-300"><span className="text-cyan-400 ml-1">[{l.time}]</span>{l.text}</div>)}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+          </main>
+
+          {agentOpen && isAdmin && (
+            <div className="fixed bottom-4 left-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] bg-[#0d1530] glass-modal border border-cyan-400/45 rounded-2xl overflow-hidden flex flex-col">
+              <div className="px-4 py-3 bg-[#060a18] border-b border-sky-500/25 flex justify-between items-center">
+                <span className="font-bold text-cyan-300 text-sm">🤖 ایجنت مدیریت نکسوس</span>
+                <button onClick={() => setAgentOpen(false)} className="text-slate-400 text-xs">✕</button>
+              </div>
+              <div className="p-3 space-y-2 max-h-64 overflow-y-auto text-xs">
+                {agentMessages.map((m, i) => (
+                  <div key={i} className={`p-2.5 rounded-xl whitespace-pre-line ${m.sender === "user" ? "bg-blue-600/30 text-white mr-6" : "bg-[#060a18] text-cyan-100 ml-6"}`}>{m.text}</div>
+                ))}
+              </div>
+              <div className="px-3 pb-2 flex flex-wrap gap-1.5 text-[11px]">
+                <button type="button" onClick={() => { setFeeDraft(String(buyerFeePercent)); setFeeEditorOpen(o => !o); }} className="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">تغییر کارمزد</button>
+                <button type="button" onClick={() => runAgentOption("report")} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200">گزارش</button>
+                <button type="button" onClick={() => runAgentOption("users")} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200">کاربران</button>
+                <button type="button" onClick={() => runAgentOption("send_tg")} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200">ارسال به تلگرام</button>
+              </div>
+              {feeEditorOpen && (
+                <form onSubmit={applyFeeFromAgent} className="px-3 pb-2 flex gap-1.5">
+                  <input type="number" min="0" max="100" value={feeDraft} onChange={e => setFeeDraft(e.target.value)} className="flex-1 bg-[#060a18] border border-sky-500/30 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">اعمال ٪</button>
+                </form>
+              )}
+              <form onSubmit={handleAgentCommand} className="p-2.5 border-t border-sky-500/20 flex gap-1.5">
+                <input type="text" placeholder="دستور..." value={agentInput} onChange={e => setAgentInput(e.target.value)} className="flex-1 bg-[#060a18] border border-sky-500/25 rounded-xl px-3 py-2 text-xs text-white" />
+                <button type="submit" className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">ارسال</button>
+              </form>
+            </div>
+          )}
+
+          {paymentStep === "gateway" && selectedItem && (
+            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+              <div className="w-full max-w-md bg-[#0d1530] glass-modal border border-cyan-400/40 rounded-3xl p-5 md:p-6 space-y-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-white text-base">پرداخت واسطه‌گری امن</h3>
+                  <button onClick={() => { setPaymentStep("idle"); setSelectedItem(null); }} className="text-slate-400 text-sm">✕</button>
+                </div>
+                <div className="bg-[#060a18] border border-sky-500/25 rounded-2xl p-4 space-y-2 text-sm">
+                  <div className="text-xs text-slate-400">شماره کارت واریز:</div>
+                  <button type="button" onClick={() => { copyWithFeedback("card", OWNER_CARD_NUMBER); setCopiedCard(true); setTimeout(() => setCopiedCard(false), 2000); }} dir="ltr" className="w-full flex items-center justify-between bg-[#0d1530] border border-cyan-400/35 rounded-xl px-3.5 py-2.5 font-mono text-white">
+                    <span>{OWNER_CARD_NUMBER}</span>
+                    <span className="font-sans text-xs text-cyan-300">{copiedCard || copiedKey === "card" ? "✅ کپی شد" : "کپی"}</span>
+                  </button>
+                  <div className="text-white font-bold pt-1">صاحب حساب: {OWNER_CARD_NAME}</div>
+                  <div className="border-t border-sky-500/20 pt-2.5 space-y-1.5 text-xs tabular-nums">
+                    <div className="flex justify-between text-slate-300"><span>مبلغ اکانت:</span><span>{formatPrice(modalBasePrice)}</span></div>
+                    <div className="flex justify-between text-cyan-300"><span>حق واسطه / کارمزد خریدار ({buyerFeePercent}٪):</span><span>{formatPrice(modalBuyerFee)}</span></div>
+                    <div className="flex justify-between text-emerald-300 font-black text-sm pt-1 border-t border-sky-500/15"><span>باید مبلغ واریز کنید:</span><span>{formatPrice(modalTotalPayable)}</span></div>
+                  </div>
+                </div>
+                <button type="button" onClick={handleConfirmPayment} className="w-full py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950">پرداخت کردم و ثبت سفارش</button>
+              </div>
+            </div>
+          )}
+
+          {lightboxOpen && detailItem && (
+            <div onClick={() => setLightboxOpen(false)} className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+              <img src={getListingImage(detailItem)} alt={detailItem.title} className="max-w-full max-h-[90vh] object-contain rounded-2xl" />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
